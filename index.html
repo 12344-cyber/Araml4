@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>عداد سرعة GPS — مستهدي</title>
+<style>
+:root{--ac:#00e5ff;--rd:#ff1744;--gr:#00e676;--am:#ffb300;--bd:#1f2937;--mt:#6b7280}
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Segoe UI',Tahoma,system-ui,sans-serif;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{height:100%;background:#000;color:#fff;overflow:hidden;touch-action:manipulation}
+body{display:flex;justify-content:center;padding:env(safe-area-inset-top) 10px calc(8px + env(safe-area-inset-bottom))}
+#app{width:100%;max-width:460px;height:100%;display:flex;flex-direction:column;gap:8px;padding-top:8px}
+.bar{display:flex;gap:6px;justify-content:space-between}
+.pill{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 8px;border:1px solid var(--bd);border-radius:18px;background:#0b0f14;font-size:12px;font-weight:700;white-space:nowrap}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--mt);flex-shrink:0}
+.dot.g{background:var(--gr);box-shadow:0 0 8px var(--gr)}.dot.a{background:var(--am);box-shadow:0 0 8px var(--am)}.dot.r{background:var(--rd);box-shadow:0 0 8px var(--rd)}
+.gwrap{position:relative;width:min(100%,46vh,360px);aspect-ratio:1;margin:0 auto;flex-shrink:0}
+.hud .gwrap{transform:scaleX(-1)}
+.gwrap svg{width:100%;height:100%;display:block}
+.digital{position:absolute;left:0;right:0;top:55%;text-align:center;line-height:1;transition:opacity .3s}
+.digital b{display:block;font-size:clamp(52px,min(17vw,9vh),84px);font-weight:900;font-variant-numeric:tabular-nums;color:#fff;text-shadow:0 0 18px rgba(0,229,255,.35)}
+.digital b.over{color:var(--rd);text-shadow:0 0 18px rgba(255,23,68,.6)}
+.digital span{font-size:13px;color:#9ca3af;font-weight:700}
+.digital.stale{opacity:.35}
+#msg{text-align:center;font-size:13px;font-weight:700;color:var(--am);min-height:18px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.cell{background:#0b0f14;border:1px solid var(--bd);border-radius:12px;padding:8px 4px;text-align:center}
+.cell small{display:block;font-size:11px;color:var(--mt);font-weight:700;margin-bottom:3px}
+.cell b{font-size:17px;font-weight:800;color:var(--ac);direction:ltr;display:inline-block}
+.row{display:flex;gap:6px}
+.btn{flex:1;min-height:46px;border:1px solid var(--bd);border-radius:12px;background:#0b0f14;color:#fff;font-size:13px;font-weight:800;font-family:inherit;cursor:pointer}
+.btn:active{transform:scale(.96)}
+.btn.warn{border-color:var(--rd);color:var(--rd)}
+.lim{flex:2;display:flex;align-items:center;gap:6px}
+.lim .btn{flex:0 0 46px}
+.lim div{flex:1;text-align:center;font-size:13px;font-weight:800}
+.lim div b{color:var(--am);font-size:18px}
+#start{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center}
+#start p{color:#9ca3af;font-size:14px;line-height:1.7;max-width:320px}
+#start button{padding:18px 44px;border:0;border-radius:16px;background:linear-gradient(135deg,var(--ac),#0091ea);color:#000;font-size:20px;font-weight:900;font-family:inherit}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="bar">
+    <div class="pill"><span class="dot" id="gDot"></span><span>GPS</span><span id="gTxt" style="color:var(--ac)">--</span></div>
+    <div class="pill"><span>المصدر</span><span id="srcTxt" style="color:var(--ac)">--</span></div>
+  </div>
+  <div class="gwrap">
+    <svg viewBox="0 0 340 340">
+      <circle cx="170" cy="170" r="164" fill="#0b0f14" stroke="#1f2937" stroke-width="4"/>
+      <circle cx="170" cy="170" r="92" fill="#000" stroke="#111827" stroke-width="2"/>
+      <path id="red" fill="none" stroke="#ff1744" stroke-width="6" stroke-linecap="round"/>
+      <g id="ticks" fill="#fff" font-size="17" font-weight="800" text-anchor="middle"></g>
+      <g id="needle"><polygon points="170,34 165,170 175,170" fill="#00e5ff"/><circle cx="170" cy="170" r="13" fill="#fff"/><circle cx="170" cy="170" r="5" fill="#00e5ff"/></g>
+    </svg>
+    <div class="digital" id="dig"><b id="num">0</b><span id="unit">كلم / ساعة</span></div>
+  </div>
+  <div id="msg"></div>
+  <div class="grid">
+    <div class="cell"><small>أقصى سرعة</small><b id="mx">0</b></div>
+    <div class="cell"><small>مسافة الرحلة</small><b id="trip">0.00</b></div>
+    <div class="cell"><small>متوسط الحركة</small><b id="avg">--</b></div>
+    <div class="cell"><small>العداد الكلي</small><b id="odo">0.0</b></div>
+    <div class="cell"><small>مدة الحركة</small><b id="tm">0:00</b></div>
+    <div class="cell"><small>الدقة</small><b id="acc">--</b></div>
+  </div>
+  <div class="row">
+    <div class="lim"><button class="btn" id="lm">−</button><div>تنبيه السرعة<br><b id="lv">120</b></div><button class="btn" id="lp">+</button></div>
+    <button class="btn" id="bu">كم/س</button>
+    <button class="btn" id="bh">HUD</button>
+    <button class="btn" id="br">تصفير</button>
+  </div>
+</div>
+<div id="start">
+  <div style="font-size:56px">🚗</div>
+  <p>عداد سرعة يعتمد على GPS بدل عداد السيارة. ضع الهاتف قرب الزجاج الأمامي، واسمح بالوصول إلى الموقع.</p>
+  <button id="go">▶ ابدأ</button>
+</div>
+
+<script>
+(function(){
+'use strict';
+var $=function(i){return document.getElementById(i)};
+var D=Math.PI/180;
+var CFG={ACC_MAX:100,MOVING_ON:1.0,STILL_OFF:0.5,MAX_ACCEL:10,MAX_SPEED:90,JUMP_SPEED:70,STALE_WARN:3,STALE_LOST:8,CHI2:11.83,CHI2_INFLATE:25,KEY:'mustahdi_speed_v1'};
+var S={unit:'kmh',limit:120,hud:false,total:0,trip:0,tripTime:0,max:0,started:false,last:null,vf:0,hasV:false,moving:false,stillCnt:0,clampCnt:0,rejRun:0,disp:0,target:0,lastRecv:0,src:'--',acc:null,lastBeep:0,lastSave:0,resetArm:0};
+
+try{var j=JSON.parse(localStorage.getItem(CFG.KEY)||'{}');['unit','limit','hud','total','trip','tripTime','max'].forEach(function(k){if(j[k]!==undefined)S[k]=j[k]})}catch(e){}
+function save(){try{localStorage.setItem(CFG.KEY,JSON.stringify({unit:S.unit,limit:S.limit,hud:S.hud,total:S.total,trip:S.trip,tripTime:S.tripTime,max:S.max}))}catch(e){}}
+
+/* ===== رياضيات المصفوفات الصغيرة ===== */
+function mm(A,B){return A.map(function(r,i){return B[0].map(function(_,c){var s=0;for(var k=0;k<r.length;k++)s+=A[i][k]*B[k][c];return s})})}
+function tr(A){return A[0].map(function(_,c){return A.map(function(r){return r[c]})})}
+function ad(A,B){return A.map(function(r,i){return r.map(function(v,c){return v+B[i][c]})})}
+function sb(A,B){return A.map(function(r,i){return r.map(function(v,c){return v-B[i][c]})})}
+function I4(){return[[1,0,0,0],[0,1,0,0],[0,0,1,0],[0,0,0,1]]}
+function inv2(M){var d=M[0][0]*M[1][1]-M[0][1]*M[1][0];return[[M[1][1]/d,-M[0][1]/d],[-M[1][0]/d,M[0][0]/d]]}
+var HP=[[1,0,0,0],[0,1,0,0]],HV=[[0,0,1,0],[0,0,0,1]];
+
+function hav(a,b,c,d){var R=6371008.8,dl=(c-a)*D,dn=(d-b)*D;var x=Math.sin(dl/2)*Math.sin(dl/2)+Math.cos(a*D)*Math.cos(c*D)*Math.sin(dn/2)*Math.sin(dn/2);return R*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x))}
+
+/* ===== مرشح كالمان 4 حالات (شمال، شرق، سرعة شمالية، سرعة شرقية) ===== */
+var KF={x:null,P:null,la:0,lo:0,n:0,gates:0,
+init:function(lat,lng,acc,seed){this.la=lat;this.lo=lng;this.x=[0,0,seed?seed[0]:0,seed?seed[1]:0];var r=acc*acc,v=seed?4:100;this.P=[[r,0,0,0],[0,r,0,0],[0,0,v,0],[0,0,0,v]];this.n=1},
+reset:function(){this.x=null;this.P=null;this.n=0},
+loc:function(lat,lng){return[(lat-this.la)*111111,(lng-this.lo)*111111*Math.cos(this.la*D)]},
+q:function(){var sp=Math.hypot(this.x[2],this.x[3]);return sp>=15?8:sp>=8?3+(sp-8)*5/7:sp>=2?3:sp>=0.5?1+(sp-0.5)*2/1.5:0.5+sp},
+predict:function(dt){var x=this.x,q=this.q();x[0]+=x[2]*dt;x[1]+=x[3]*dt;
+ var F=[[1,0,dt,0],[0,1,0,dt],[0,0,1,0],[0,0,0,1]],d2=dt*dt,d3=d2*dt,d4=d3*dt;
+ var Q=[[q*d4/4,0,q*d3/2,0],[0,q*d4/4,0,q*d3/2],[q*d3/2,0,q*d2,0],[0,q*d3/2,0,q*d2]];
+ this.P=ad(mm(mm(F,this.P),tr(F)),Q)},
+update:function(z,H,r,gate){var x=this.x,P=this.P,Ht=tr(H);
+ var y=z.map(function(v,i){return v-H[i].reduce(function(s,h,k){return s+h*x[k]},0)});
+ var R2=r;function mk(){return ad(mm(mm(H,P),Ht),[[R2,0],[0,R2]])}
+ var S2=mk(),Si=inv2(S2);
+ if(gate){var d2=y[0]*(Si[0][0]*y[0]+Si[0][1]*y[1])+y[1]*(Si[1][0]*y[0]+Si[1][1]*y[1]);
+  if(d2>CFG.CHI2){R2=r*CFG.CHI2_INFLATE;S2=mk();Si=inv2(S2);this.gates++}}
+ var K=mm(mm(P,Ht),Si);
+ for(var i=0;i<4;i++)x[i]+=K[i][0]*y[0]+K[i][1]*y[1];
+ var A=sb(I4(),mm(K,H));
+ this.P=ad(mm(mm(A,P),tr(A)),mm(mm(K,[[R2,0],[0,R2]]),tr(K)));
+ if(!x.every(isFinite))this.reset()},
+speed:function(){return this.x?Math.hypot(this.x[2],this.x[3]):0},
+conv:function(){return this.x&&this.n>=4&&this.P[0][0]<200}};
+
+/* ===== معالجة كل قراءة GPS ===== */
+function onPos(p){
+try{
+var c=p.coords,ts=p.timestamp||Date.now(),lat=c.latitude,lng=c.longitude,acc=Math.max(1,c.accuracy||50);
+if(!isFinite(lat)||!isFinite(lng))return;
+S.lastRecv=Date.now();S.acc=acc;
+var L=S.last,dt=L?(ts-L.ts)/1000:0;
+if(L&&dt<=0)return;
+var dop=(c.speed!=null&&isFinite(c.speed)&&c.speed>=0)?c.speed:null;
+var hdg=(c.heading!=null&&isFinite(c.heading))?c.heading:null;
+if(acc>CFG.ACC_MAX){S.src='إشارة ضعيفة';ui();return}
+
+/* رفض القفزات الوهمية */
+var snap=false,vDelta=null;
+if(L){
+ var dist=hav(L.lat,L.lng,lat,lng),ref=dop!=null?dop:S.vf;
+ var consistent=Math.abs(dist-ref*dt)<3*acc+20;
+ if(dist>Math.max(150,4*ref*dt,6*acc)&&dist/dt>CFG.JUMP_SPEED&&!consistent){
+  if(++S.rejRun<5)return; snap=true;
+ }
+ S.rejRun=0;
+ if(dt>=0.5&&acc<=25)vDelta=Math.max(0,dist-acc*0.6)/dt;
+ if(dt>8)snap=true;
+}
+
+/* مرشح كالمان */
+var seed=(dop!=null&&dop>0.8&&hdg!=null&&acc<=15)?[dop*Math.cos(hdg*D),dop*Math.sin(hdg*D)]:null;
+if(!KF.x||snap){KF.init(lat,lng,acc,seed)}
+else{
+ KF.predict(dt);
+ if(Math.abs(KF.x[0])>3000||Math.abs(KF.x[1])>3000){var cs=Math.cos(KF.la*D);KF.la+=KF.x[0]/111111;KF.lo+=KF.x[1]/(111111*cs);KF.x[0]=0;KF.x[1]=0}
+ var z=KF.loc(lat,lng),rr=Math.max(KF.conv()?2:4,acc);
+ KF.update(z,HP,rr*rr,true);
+ if(!S.moving&&(dop==null||dop<CFG.STILL_OFF))KF.update([0,0],HV,0.09,false);          /* قفل التوقف */
+ else if(dop!=null&&dop>1&&hdg!=null)KF.update([dop*Math.cos(hdg*D),dop*Math.sin(hdg*D)],HV,0.36,false); /* قياس دوبلر */
+ KF.n++;
+}
+var kfv=KF.speed();
+
+/* دمج مصادر السرعة */
+var v=null,src='--';
+if(dop!=null){v=dop;src='دوبلر';if(KF.conv()&&acc>30){v=(v+kfv)/2;src='دوبلر+KF'}}
+else if(KF.conv()){v=kfv;src='KF'}
+else if(vDelta!=null){v=vDelta;src='مسافة'}
+S.last={lat:lat,lng:lng,ts:ts};
+if(v===null){S.src=src;ui();return}
+if(v>CFG.MAX_SPEED)v=S.hasV?S.vf:0;
+
+/* حد التسارع الفيزيائي */
+if(S.hasV){var md=CFG.MAX_ACCEL*Math.min(dt||1,5)+2,d=v-S.vf;
+ if(Math.abs(d)>md){if(++S.clampCnt<3)v=S.vf+(d>0?md:-md);else S.clampCnt=0}else S.clampCnt=0}
+S.hasV=true;
+
+/* حالة الحركة (تباطؤ هستيريسيس) */
+if(!S.moving){if(v>=CFG.MOVING_ON){S.moving=true;S.stillCnt=0}}
+else if(v<CFG.STILL_OFF){if(++S.stillCnt>=2)S.moving=false}else S.stillCnt=0;
+
+if(!S.moving)S.vf=0;else{S.vf+=(Math.abs(v-S.vf)>3?0.75:0.5)*(v-S.vf)}
+
+/* المسافة والإحصاءات */
+if(S.moving&&dt<=8){var st=Math.min(dt,5);S.trip+=S.vf*st;S.total+=S.vf*st;S.tripTime+=st;
+ if(acc<=50&&S.vf*3.6>S.max)S.max=S.vf*3.6}
+S.target=S.vf;S.src=src;
+ui();
+if(Date.now()-S.lastSave>10000){S.lastSave=Date.now();save()}
+}catch(e){console.error(e)}
+}
+function onErr(e){$('msg').textContent=e.code===1?'⚠️ تم رفض إذن الموقع — فعّله من إعدادات المتصفح':e.code===2?'⚠️ الموقع غير متاح — شغّل GPS':'⚠️ انتهت مهلة GPS — اخرج لمكان مفتوح';setDot('r','--')}
+
+/* ===== الواجهة ===== */
+function fac(){return S.unit==='kmh'?3.6:2.236936}
+function setDot(c,t){$('gDot').className='dot '+c;$('gTxt').textContent=t}
+function pad(n){return n<10?'0'+n:n}
+function ui(){
+var f=fac(),du=S.unit==='kmh'?1000:1609.344,u=S.unit==='kmh'?' كم':' ميل';
+$('mx').textContent=Math.round(S.max/3.6*f);
+$('trip').textContent=(S.trip/du).toFixed(2)+u;
+$('odo').textContent=(S.total/du).toFixed(1)+u;
+$('avg').textContent=S.tripTime>5?Math.round(S.trip/S.tripTime*f):'--';
+var t=Math.floor(S.tripTime);$('tm').textContent=Math.floor(t/3600)+':'+pad(Math.floor(t%3600/60));
+$('acc').textContent=S.acc?'±'+Math.round(S.acc)+'م':'--';
+$('srcTxt').textContent=S.src;
+if(S.acc)setDot(S.acc<=10?'g':S.acc<=25?'a':'r','±'+Math.round(S.acc)+'م');
+$('lv').textContent=S.limit?S.limit:'إيقاف';
+$('bu').textContent=S.unit==='kmh'?'كم/س':'ميل/س';
+$('unit').textContent=S.unit==='kmh'?'كلم / ساعة':'ميل / ساعة';
+document.body.classList.toggle('hud',S.hud);
+}
+
+/* رسم المقياس */
+function pt(r,a){return[170+r*Math.sin(a*D),170-r*Math.cos(a*D)]}
+function build(){
+var kmh=S.unit==='kmh',max=kmh?240:150,step=kmh?20:10,minor=step/2,g=$('ticks'),h='';
+for(var v=0;v<=max;v+=minor){
+ var a=-120+v/max*240,major=v%step===0,p1=pt(major?126:136,a),p2=pt(148,a),red=v>=max*0.85;
+ h+='<line x1="'+p1[0].toFixed(1)+'" y1="'+p1[1].toFixed(1)+'" x2="'+p2[0].toFixed(1)+'" y2="'+p2[1].toFixed(1)+'" stroke="'+(red?'#ff1744':major?'#fff':'#6b7280')+'" stroke-width="'+(major?3:1.5)+'"/>';
+ if(major){var t=pt(108,a);h+='<text x="'+t[0].toFixed(1)+'" y="'+(t[1]+6).toFixed(1)+'"'+(red?' fill="#ff1744"':'')+'>'+v+'</text>'}
+}
+g.innerHTML=h;
+var a1=pt(156,-120+0.85*240),a2=pt(156,120);
+$('red').setAttribute('d','M '+a1[0].toFixed(1)+' '+a1[1].toFixed(1)+' A 156 156 0 0 1 '+a2[0].toFixed(1)+' '+a2[1].toFixed(1));
+}
+
+/* حلقة الرسم: تنعيم الإبرة + مراقبة انقطاع الإشارة */
+var lastT=performance.now(),lastNum='';
+function frame(now){
+var dt=Math.min(0.2,(now-lastT)/1000);lastT=now;
+var age=S.lastRecv?(Date.now()-S.lastRecv)/1000:0;
+var stale=S.started&&S.lastRecv&&age>CFG.STALE_WARN,lost=S.started&&S.lastRecv&&age>CFG.STALE_LOST;
+var tgt=lost?0:S.target;
+S.disp+=(tgt-S.disp)*(1-Math.exp(-dt/0.22));
+if(Math.abs(S.disp-tgt)<0.02)S.disp=tgt;
+var f=fac(),val=S.disp*f,max=S.unit==='kmh'?240:150;
+var ang=-120+Math.min(val,max)/max*240;
+$('needle').setAttribute('transform','rotate('+ang.toFixed(2)+' 170 170)');
+var txt=lost?'--':String(Math.round(val));
+if(txt!==lastNum){$('num').textContent=txt;lastNum=txt}
+$('num').classList.toggle('over',!!S.limit&&S.vf*3.6>S.limit);
+$('dig').classList.toggle('stale',!!stale);
+if(S.started){
+ if(lost){$('msg').textContent='📡 فُقدت إشارة GPS — اخرج لمكان مفتوح';setDot('r','--')}
+ else if(stale)$('msg').textContent='⚠️ الإشارة ضعيفة — السرعة المعروضة قديمة';
+ else if($('msg').textContent.indexOf('⚠️')===0||$('msg').textContent.indexOf('📡')===0)$('msg').textContent='';
+ if(S.limit&&S.vf*3.6>S.limit&&Date.now()-S.lastBeep>2500){S.lastBeep=Date.now();beep();if(navigator.vibrate)navigator.vibrate([150,80,150])}
+}
+requestAnimationFrame(frame);
+}
+
+/* صوت التنبيه */
+var AC=null;
+function beep(){try{if(!AC)return;var o=AC.createOscillator(),g=AC.createGain(),n=AC.currentTime;o.type='square';o.frequency.value=880;g.gain.setValueAtTime(0.0001,n);g.gain.linearRampToValueAtTime(0.25,n+0.01);g.gain.exponentialRampToValueAtTime(0.0001,n+0.25);o.connect(g);g.connect(AC.destination);o.start(n);o.stop(n+0.3)}catch(e){}}
+
+/* قفل الشاشة */
+var wl=null;
+function wake(){if(!('wakeLock' in navigator))return;navigator.wakeLock.request('screen').then(function(l){wl=l;l.addEventListener('release',function(){wl=null})}).catch(function(){})}
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&S.started&&!wl)wake()});
+
+/* ===== التشغيل والأزرار ===== */
+function startGPS(){
+if(!navigator.geolocation){$('msg').textContent='⚠️ المتصفح لا يدعم GPS';return}
+S.started=true;$('start').style.display='none';setDot('a','بحث...');$('msg').textContent='جارٍ البحث عن الأقمار...';
+try{var A=window.AudioContext||window.webkitAudioContext;if(A){AC=new A();AC.resume()}}catch(e){}
+wake();
+navigator.geolocation.watchPosition(onPos,onErr,{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+}
+$('go').addEventListener('click',startGPS);
+$('bu').addEventListener('click',function(){S.unit=S.unit==='kmh'?'mph':'kmh';S.disp=S.target;build();ui();save()});
+$('bh').addEventListener('click',function(){S.hud=!S.hud;ui();save()});
+$('lm').addEventListener('click',function(){S.limit=Math.max(0,S.limit-10);ui();save()});
+$('lp').addEventListener('click',function(){S.limit=Math.min(240,S.limit+10);ui();save()});
+$('br').addEventListener('click',function(){
+var b=$('br'),now=Date.now();
+if(now-S.resetArm>3000){S.resetArm=now;b.textContent='تأكيد؟';b.classList.add('warn');setTimeout(function(){b.textContent='تصفير';b.classList.remove('warn')},3000);return}
+S.resetArm=0;S.trip=0;S.tripTime=0;S.max=0;b.textContent='تصفير';b.classList.remove('warn');ui();save();
+});
+window.addEventListener('beforeunload',save);
+build();ui();requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
