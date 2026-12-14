@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Aje ajmar - استوديو V7</title>
+<title>Aje ajmar - استوديو V8</title>
 <style>
 *{box-sizing:border-box}
 body{background:#021533;font-family:system-ui,Tahoma,Arial,sans-serif;padding:10px;color:#fff;margin:0}
@@ -588,7 +588,7 @@ $('btnStart').addEventListener('click',async()=>{
     $('btnStart').classList.add('hid'); $('resSel').disabled=true;
     if(mode==='live'&&$('optCD').checked){ for(cdVal=3;cdVal>0;cdVal--) await sleep(800); cdVal=0; }
     drawMain();
-    stream=cv.captureStream(25);
+    stream=(HTMLCanvasElement.prototype.captureStream&&CanvasCaptureMediaStreamTrack&&CanvasCaptureMediaStreamTrack.prototype.requestFrame)?cv.captureStream(0):cv.captureStream(25);
     const tracks=[...stream.getVideoTracks()];
     const at=dest.stream.getAudioTracks(); if(at.length) tracks.push(at[0]);
     recMime='';
@@ -610,14 +610,16 @@ $('btnStart').addEventListener('click',async()=>{
       let blob=new Blob(chunks,{type:recMime||'video/webm'});
       let finalMime=recMime||'video/webm';
       const durMs=Date.now()-startTime-pausedTotal;
+      let converted=false;
       try{
-        blob=await toWhatsAppMp4(blob,finalMime); finalMime='video/mp4';
+        blob=await toWhatsAppMp4(blob,finalMime,durMs/1000); finalMime='video/mp4'; converted=true;
       }catch(err){
         console.warn(err);
         if(finalMime.includes('webm')&&window.ysFixWebmDuration){ try{ blob=await ysFixWebmDuration(blob,durMs,{logger:false}); }catch(e){} }
       }
       window._lastBlob=blob; window._lastMime=finalMime;
-      setStatus('ok','✅ الفيديو جاهز ('+(blob.size/1048576).toFixed(1)+' MB) - اضغط تحميل'+(finalMime.includes('mp4')?' - يُرسل كاملًا في واتساب':''));
+      if(converted) setStatus('ok','✅ الفيديو جاهز ('+(blob.size/1048576).toFixed(1)+' MB) - اضغط تحميل - يُرسل كاملًا في واتساب وفيسبوك وتيك توك');
+      else setStatus('err','⚠️ لم ينجح تجهيز الفيديو للمشاركة (تأكد من الإنترنت وافتح في Chrome). يمكنك تحميله لكن قد يُقطع في واتساب - أعد التسجيل بعد الاتصال');
       $('btnDownload').classList.remove('hid');
     };
     recorder.start(500);
@@ -678,17 +680,31 @@ async function loadFF(){
   f.on('progress',({progress})=>{ if(progress>0&&progress<=1) setStatus('busy','⏳ تجهيز الفيديو لواتساب '+Math.round(progress*100)+'%'); });
   ffmpeg=f; return f;
 }
-async function toWhatsAppMp4(blob,mime){
-  setStatus('busy','⏳ تجهيز الفيديو لواتساب (MP4 كامل المدة)... أول مرة تحتاج إنترنت');
+let ffLogs=[];
+async function toWhatsAppMp4(blob,mime,durSec){
+  setStatus('busy','⏳ تجهيز الفيديو للمشاركة (MP4 كامل المدة)... أول مرة تحتاج إنترنت');
   const f=await loadFF();
-  const isMp4=mime.includes('mp4'), inName=isMp4?'in.mp4':'in.webm';
+  if(!f._logHooked){ f.on('log',({message})=>{ ffLogs.push(message); if(ffLogs.length>400) ffLogs.shift(); }); f._logHooked=true; }
+  const inName=mime.includes('mp4')?'in.mp4':'in.webm';
   await f.writeFile(inName,new Uint8Array(await blob.arrayBuffer()));
-  const enc=['-c:v','libx264','-preset','ultrafast','-crf','26','-pix_fmt','yuv420p','-r','25','-c:a','aac','-b:a','128k','-movflags','+faststart','out.mp4'];
-  let code=await f.exec(isMp4?['-i',inName,'-c','copy','-movflags','+faststart','out.mp4']:['-i',inName,...enc]);
-  if(code!==0&&isMp4) code=await f.exec(['-y','-i',inName,...enc]);
-  const data=await f.readFile('out.mp4');
+  // 1) نقيس مدة مسار الصورة الحقيقية داخل الملف
+  ffLogs=[];
+  await f.exec(['-i',inName,'-map','0:v:0','-c','copy','-f','null','-']);
+  let vdur=0;
+  for(const l of ffLogs){ const m=l.match(/time=(\d+):(\d+):([\d.]+)/); if(m) vdur=(+m[1])*3600+(+m[2])*60+(+m[3]); }
+  let ratio=1;
+  if(vdur>0.5&&durSec>1){ ratio=durSec/vdur; if(Math.abs(ratio-1)<0.03) ratio=1; }
+  // 2) إعادة ترميز كاملة: توقيت ثابت 25 إطار، صوت متزامن، صيغة يقبلها واتساب وفيسبوك وتيك توك
+  const vf=(ratio!==1?'setpts='+ratio.toFixed(5)+'*PTS,':'setpts=PTS-STARTPTS,')+'fps=25,scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p';
+  const args=['-y','-fflags','+genpts','-i',inName,'-vf',vf,'-af','aresample=async=1:first_pts=0',
+    '-c:v','libx264','-preset','ultrafast','-crf','23','-profile:v','main','-level','4.0','-g','50',
+    '-c:a','aac','-b:a','128k','-ar','44100','-ac','2'];
+  if(durSec>1) args.push('-t',durSec.toFixed(2));
+  args.push('-movflags','+faststart','out.mp4');
+  const code=await f.exec(args);
+  const data=await f.readFile('out.mp4').catch(()=>null);
   try{ await f.deleteFile(inName); await f.deleteFile('out.mp4'); }catch(e){}
-  if(!data||data.length<1000) throw new Error('فشل التحويل');
+  if(code!==0||!data||data.length<1000) throw new Error('فشل التحويل');
   return new Blob([data.buffer],{type:'video/mp4'});
 }
 
