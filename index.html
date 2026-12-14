@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Aje ajmar - استوديو الفيديو - الأصلي + إصلاحات</title>
+<title>Aje ajmar - V5 - بداية بالمحتوى</title>
 <style>
 *{box-sizing:border-box}
 body{background:#021533;font-family:system-ui,Tahoma,Arial,sans-serif;padding:10px;color:#fff;margin:0}
@@ -65,7 +65,7 @@ canvas{display:block;margin:auto;max-width:100%;max-height:38vh;border-radius:12
 </div>
 
 <div class="card pane" id="paneLive">
-<h3>② التصوير المباشر</h3>
+<h3>② التصوير المباشر - لم يتغير</h3>
 <video id="realCam" playsinline autoplay muted></video>
 <div class="row">
 <button class="b1" id="btnCamOn">🎥 تشغيل الكاميرا</button>
@@ -78,14 +78,14 @@ canvas{display:block;margin:auto;max-width:100%;max-height:38vh;border-radius:12
 </div>
 
 <div class="card">
-<h3>⚙️ الخبر والهوية</h3>
+<h3>⚙️ الخبر والهوية - شفاف</h3>
 <label>نص الخبر - سطرين / ثلاثة - شفاف فوق الفيديو</label>
 <input type="text" id="fullText" value="رئيس الجمهورية يتوجه إلى تركيا ويودع من قبل وزير الداخلية" maxlength="110">
 <div class="row">
-<div><label>اسم الصفحة (في البداية والنهاية)</label><input type="text" id="pageName" value="أجه آجمار"></div>
+<div><label>اسم الصفحة (في النهاية فقط)</label><input type="text" id="pageName" value="أجه آجمار"></div>
 <div><label>الهاتف</label><input type="text" id="phoneText" value="26361821"></div>
 </div>
-<label>الشعار - أعلى اليمين + بطاقة البداية والنهاية</label>
+<label>الشعار - أعلى اليمين + بطاقة النهاية فقط</label>
 <input type="file" id="logoUp" accept="image/*">
 <label>📐 جودة الإخراج</label>
 <select id="resSel">
@@ -95,19 +95,19 @@ canvas{display:block;margin:auto;max-width:100%;max-height:38vh;border-radius:12
 <label>🔊 قوة الصوت: <span id="volVal">3.0×</span></label>
 <input type="range" id="vol" min="1" max="8" step="0.5" value="3">
 <div class="chk"><input type="checkbox" id="optSnd" checked><span>تضمين الصوت</span></div>
-<div class="chk"><input type="checkbox" id="optCards" checked><span>بطاقة شعار في البداية والنهاية ✅ - كما في نظامك الأصلي</span></div>
+<div class="chk"><input type="checkbox" id="optCards" checked><span>بطاقة شعار في النهاية فقط ✅</span></div>
 <div class="chk"><input type="checkbox" id="optHook" checked><span>🔥 جذب - زوم ذكي + شريط تقدم</span></div>
 </div>
 
 <div class="card">
 <h3>🎬 التسجيل</h3>
-<button class="b2" id="btnStart">🎬 بدء التسجيل - يبدأ ببطاقة الشعار</button>
+<button class="b2" id="btnStart">🎬 بدء التسجيل - يبدأ بمحتوى الفيديو</button>
 <div class="row">
 <button class="b5 hid" id="btnPause">⏸️ إيقاف مؤقت</button>
 <button class="b3 hid" id="btnStop">⏹️ إيقاف وختم</button>
 </div>
-<button class="b1 hid" id="btnDownload">⬇️ تحميل الفيديو - MP4</button>
-<div class="note">يبدأ بالشعار، ثم محتوى الفيديو، ثم يختم بالشعار. التحميل MP4 للمعرض.</div>
+<button class="b1 hid" id="btnDownload">⬇️ تحميل الفيديو</button>
+<div class="note">يعمل بدون إنترنت. المعاينة = الفيديو النهائي.</div>
 </div>
 </div>
 
@@ -116,7 +116,7 @@ canvas{display:block;margin:auto;max-width:100%;max-height:38vh;border-radius:12
 <script>
 const $=id=>document.getElementById(id);
 const W=1600, CY='#00e5ff';
-const INTRO=2.2, OUTRO=2.6;
+const OUTRO=2.6;
 let CW=720, S=CW/W;
 const cv=$('c'), x=cv.getContext('2d',{alpha:false});
 const videoEl=$('realVideo'), audioEl=$('realAudio'), camEl=$('realCam'), statusEl=$('status'), timerEl=$('timer');
@@ -231,14 +231,11 @@ function drawBottom(){
   x.fillStyle='#fff'; x.fillText($('phoneText').value||'26361821', 1390, cy+2);
   x.restore();
 }
-/* بطاقة البداية والنهاية - كما في نظامك الأصلي */
-function card(tp,dur,kind){
+function cardOutro(tp,dur){
   x.setTransform(S,0,0,S,0,0);
   let g=x.createLinearGradient(0,0,0,W); g.addColorStop(0,'#08285a'); g.addColorStop(1,'#010712');
   x.fillStyle=g; x.fillRect(0,0,W,W);
-  x.strokeStyle='rgba(0,229,255,.07)'; x.lineWidth=1;
-  for(let i=0;i<=W;i+=50){ x.beginPath(); x.moveTo(i,0); x.lineTo(i,W); x.stroke(); x.beginPath(); x.moveTo(0,i); x.lineTo(W,i); x.stroke(); }
-  const e=ease(tp/.8), cx=W/2, cy=W*(kind==='intro'?.42:.34), R=W*.17;
+  const e=ease(tp/.8), cx=W/2, cy=W*.34, R=W*.17;
   const rg=x.createRadialGradient(cx,cy,R*.3,cx,cy,R*2.4); rg.addColorStop(0,'rgba(0,229,255,.27)'); rg.addColorStop(1,'rgba(0,229,255,0)');
   x.fillStyle=rg; x.fillRect(0,0,W,W);
   x.save(); x.globalAlpha=e;
@@ -249,13 +246,11 @@ function card(tp,dur,kind){
   x.font='900 '+Math.round(W*.09*(.9+.1*e))+'px system-ui, Tahoma, Arial, sans-serif';
   x.save(); glow(CY,18); x.fillStyle='#fff'; x.fillText($('pageName').value||'',cx,cy+R*1.55); x.restore();
   x.fillStyle=CY; x.font='900 '+Math.round(W*.047)+'px system-ui, Tahoma, Arial, sans-serif';
-  x.fillText(kind==='intro'?'الأخبار كما هي':'شكرًا لمتابعتكم',cx,cy+R*1.55+W*.1);
-  if(kind==='outro'){
-    const ky=W*.86, rad=W*.045;
-    ['fb','ig','yt','tt'].forEach((k,i)=>icon(k,cx-rad*3.3+i*rad*2.2,ky,rad));
-    x.fillStyle='#35dcff'; x.direction='ltr'; x.font='900 '+Math.round(W*.05)+'px system-ui, Tahoma, Arial, sans-serif';
-    x.fillText($('phoneText').value||'',cx,ky+rad*1.9);
-  }
+  x.fillText('شكرًا لمتابعتكم',cx,cy+R*1.55+W*.1);
+  const ky=W*.86, rad=W*.045;
+  ['fb','ig','yt','tt'].forEach((k,i)=>icon(k,cx-rad*3.3+i*rad*2.2,ky,rad));
+  x.fillStyle='#35dcff'; x.direction='ltr'; x.font='900 '+Math.round(W*.05)+'px system-ui, Tahoma, Arial, sans-serif';
+  x.fillText($('phoneText').value||'',cx,ky+rad*1.9);
   x.restore();
   const a=Math.min(1,tp/.35,(dur-tp)/.35);
   if(a<1){ x.fillStyle='rgba(0,0,0,'+(1-Math.max(0,a))+')'; x.fillRect(0,0,W,W); }
@@ -311,8 +306,7 @@ function drawMain(){
 function beginMain(now){
   phase='main'; mainT0=now; lastVT=0; lastVTime=now;
   if(mode==='upload'){
-    if(videoReady&&!img){ videoEl.currentTime=0.1; videoEl.muted=false; videoEl.volume=1; videoEl.play().catch(()=>{}); }
-    else if(img&&audioReady){ audioEl.currentTime=0; audioEl.muted=false; audioEl.volume=1; audioEl.play().catch(()=>{}); }
+    if(img&&audioReady){ audioEl.currentTime=0; audioEl.muted=false; audioEl.volume=1; audioEl.play().catch(()=>{}); }
   }
 }
 function beginOutro(now){
@@ -328,12 +322,8 @@ function finish(){
   try{ if(recorder&&recorder.state!=='inactive') recorder.stop(); }catch(e){}
 }
 function render(now){
-  if(phase==='intro'){
-    const tp=(now-phaseT0)/1000; card(tp,INTRO,'intro');
-    if(tp>=INTRO) beginMain(now); return;
-  }
   if(phase==='outro'){
-    const tp=(now-phaseT0)/1000; card(tp,OUTRO,'outro');
+    const tp=(now-phaseT0)/1000; cardOutro(tp, OUTRO);
     if(tp>=OUTRO) finish(); return;
   }
   if(phase==='finishing') return;
@@ -444,9 +434,9 @@ function resetButtons(){
   $('btnPause').textContent='⏸️ إيقاف مؤقت';
   $('resSel').disabled=false;
 }
+/* الإصلاح الوحيد: تحويل التحميل إلى MP4 حتى لا يتقص الفيديو في المعرض */
 async function loadFFmpeg(){
   if(ffmpeg) return ffmpeg;
-  setStatus('busy','⏳ جاري تجهيز التصدير...');
   const FF=(window.FFmpegWASM&&FFmpegWASM.FFmpeg)||window.FFmpeg;
   ffmpeg=new FF();
   const base='https://unpkg.com/@ffmpeg/core@0.12.6/dist/umd';
@@ -458,7 +448,7 @@ async function loadFFmpeg(){
 }
 async function convertToMp4(blob){
   const ff=await loadFFmpeg();
-  setStatus('busy','⏳ جاري تجهيز الفيديو للمعرض... لا تغلق الصفحة');
+  setStatus('busy','⏳ جاري تجهيز الفيديو...');
   await ff.writeFile('input.webm', await FFmpegUtil.fetchFile(blob));
   await ff.exec(['-i','input.webm','-c:v','libx264','-preset','veryfast','-crf','23','-pix_fmt','yuv420p','-r','25','-c:a','aac','-b:a','128k','-movflags','+faststart','-shortest','output.mp4']);
   const data=await ff.readFile('output.mp4');
@@ -473,11 +463,15 @@ $('btnStart').addEventListener('click',async()=>{
   try{
     ensureAudio(); await actx.resume();
     if(mode==='upload' && videoReady && !img){
+      setStatus('busy','⏳ جاري تجهيز الفيديو... يبدأ بالمحتوى مباشرة');
       videoEl.loop=false;
       videoEl.muted=false; videoEl.volume=1; wireSources();
       videoEl.currentTime=0.1;
       await new Promise(res=>{ const h=()=>{ videoEl.removeEventListener('seeked',h); res(); }; videoEl.addEventListener('seeked',h); setTimeout(res,800); });
-      videoEl.pause(); videoEl.currentTime=0.1;
+      await videoEl.play().catch(()=>{});
+      await sleep(400);
+      drawMain();
+      await sleep(150);
     } else if(mode==='upload' && img && audioReady){
       audioEl.muted=false; audioEl.volume=1; wireSources(); await audioEl.play(); audioEl.pause(); audioEl.currentTime=0;
     }
@@ -492,7 +486,7 @@ $('btnStart').addEventListener('click',async()=>{
     for(const m of['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp8,opus','video/webm']){
       if(window.MediaRecorder&&MediaRecorder.isTypeSupported(m)){ recMime=m; break; }
     }
-    const opts={videoBitsPerSecond:CW>=1080?3500000:2500000,audioBitsPerSecond:128000};
+    const opts={videoBitsPerSecond:CW>=1080?3500000:2000000,audioBitsPerSecond:128000};
     if(recMime) opts.mimeType=recMime;
     recorder=new MediaRecorder(new MediaStream(tracks),opts);
     chunks=[];
@@ -508,15 +502,13 @@ $('btnStart').addEventListener('click',async()=>{
         try{
           blob=await convertToMp4(blob);
           window._lastBlob=blob; window._lastMime='video/mp4';
-          setStatus('ok','✅ تم التسجيل MP4 ('+(blob.size/1048576).toFixed(1)+' MB) - اضغط تحميل');
         }catch(e){
           window._lastBlob=blob; window._lastMime=recMime||'video/webm';
-          setStatus('ok','✅ تم التسجيل - اضغط تحميل');
         }
       } else {
         window._lastBlob=blob; window._lastMime=recMime;
-        setStatus('ok','✅ تم التسجيل MP4 ('+(blob.size/1048576).toFixed(1)+' MB) - اضغط تحميل');
       }
+      setStatus('ok','✅ تم التسجيل ('+(blob.size/1048576).toFixed(1)+' MB) - اضغط تحميل - يعمل بدون نت');
       $('btnDownload').classList.remove('hid');
     };
     recorder.start(500);
@@ -525,10 +517,9 @@ $('btnStart').addEventListener('click',async()=>{
     $('btnStop').classList.remove('hid');
     if(mode==='live') $('btnPause').classList.remove('hid');
     $('btnDownload').classList.add('hid');
-    setStatus('busy','🔴 جاري التسجيل...');
+    setStatus('busy','🔴 جاري التسجيل... يبدأ بمحتوى الفيديو');
     const now=performance.now();
-    if($('optCards').checked){ phase='intro'; phaseT0=now; chime(); }
-    else beginMain(now);
+    beginMain(now);
   }catch(err){
     phase='idle'; resetButtons();
     setStatus('err','⚠️ فشل التسجيل: '+(err.message||err));
@@ -550,14 +541,14 @@ $('btnPause').addEventListener('click',()=>{
 });
 $('btnStop').addEventListener('click',()=>{
   if(phase==='main') beginOutro(performance.now());
-  else if(phase==='intro'||phase==='outro') finish();
+  else if(phase==='outro') finish();
 });
 $('btnDownload').addEventListener('click',()=>{
   const blob=window._lastBlob; if(!blob) return;
   const ext=(window._lastMime||'').includes('mp4')?'mp4':'webm';
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
   a.download=(mode==='live'?'aje_live_':'aje_ajmar_')+Date.now()+'.'+ext; a.click();
-  setStatus('ok','✅ تم التحميل - في المعرض، شاركه من المعرض لأي تطبيق بلا قص');
+  setStatus('ok','✅ تم التحميل');
 });
 window.addEventListener('beforeunload',e=>{ if(phase!=='idle'){ e.preventDefault(); e.returnValue='التسجيل جارٍ'; } });
 </script>
